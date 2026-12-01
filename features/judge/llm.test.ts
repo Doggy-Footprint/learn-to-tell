@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { agreement, cells, judgeScene, type Run, type Scene, type Spawned } from "./llm.ts";
 import { ParseError } from "./parse.ts";
+import { review } from "./review.ts";
 
 const root = mkdtempSync(join(tmpdir(), "ltt-llm-test-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -111,4 +112,31 @@ test("일치는 (컷, 검사) 칸마다 두 회차의 통과, 실패가 같은 �
   // 5 scene cells, 1 on cut 1, 4 each on cuts 2 and 3. The runs differ on cut 2 picture-silent and cut 3 text-carries.
   assert.deepEqual(agreement([cells(answer, 3), cells(again, 3)]), { cells: 14, same: 12, flagged: 6, repeated: 4 });
   assert.deepEqual(agreement([cells(answer, 3), cells(answer, 3)]), { cells: 14, same: 14, flagged: 5, repeated: 5 });
+});
+
+test("검토 페이지는 1회차 지적을 모두 싣고, 컷 화면을 상대 경로로 걸며, 외부 URL이 없다", () => {
+  const out = join(root, "review");
+  const scene = sceneDir(out, "noise", 3);
+  sceneDir(out, "unjudged", 2);
+  const findings = [
+    { rule: "llm-touch", cut: null, shot: null, message: "컨트롤이 없다 <b>&\"굵게\"</b>", evidence: "근거 하나" },
+    { rule: "llm-guess", cut: null, shot: 2, message: "맞혀 보기 선택지가 앞 컷에 없는 말을 쓴다", evidence: "근거 둘" },
+    { rule: "llm-unintroduced", cut: 2, shot: 2, message: "'초'를 소개하지 않았다", evidence: "근거 셋" },
+    { rule: "llm-unintroduced", cut: 2, shot: 2, message: "'기준'을 소개하지 않았다", evidence: "근거 넷" },
+  ];
+  writeFileSync(join(scene.dir, "llm-1.json"), JSON.stringify({ scene: scene.scene, run: 1, findings, output: {} }));
+  const page = review(out);
+  assert.deepEqual([page.scenes, page.findings], [1, 4]);
+  assert.ok(page.html.includes("컨트롤이 없다 &#60;b&#62;&#38;&#34;굵게&#34;&#60;/b&#62;"));
+  for (const f of findings.slice(1)) assert.ok(page.html.includes(f.message) && page.html.includes(f.evidence), f.message);
+  for (let i = 0; i < findings.length; i++) assert.equal(page.html.split(`name="a${i}"`).length - 1, 3, `지적 ${i}의 선택지`);
+  assert.ok(page.html.includes(`src="noise/cut-2-light.png"`));
+  assert.doesNotMatch(page.html, /https?:\/\/|src="\/\/|href="\/\//);
+  assert.doesNotMatch(page.html, /unjudged/);
+});
+
+test("검토할 1회차 결과가 하나도 없으면 오류가 난다", () => {
+  const out = join(root, "empty");
+  sceneDir(out, "noise", 2);
+  assert.throws(() => review(out), /llm-1\.json/);
 });
