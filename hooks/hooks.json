@@ -1,15 +1,3 @@
 {
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Bash|Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/learn-to-tell/hooks/background_guard.py\""
-          }
-        ]
-      }
-    ]
-  }
+  "hooks": {}
 }

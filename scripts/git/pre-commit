@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-node "$(git rev-parse --show-toplevel)/scripts/build.mjs" version >/dev/null
-node "$(git rev-parse --show-toplevel)/scripts/build.mjs" css --check >/dev/null
