@@ -4,7 +4,7 @@ import ts from "typescript";
 export type RepoFile = { path: string; text: string };
 export type UnitId = string;
 export type Owner = UnitId | "root";
-export type Change = { paths: string[]; deleted: string[]; before: RepoFile[]; trailers: Map<string, string[]> };
+export type Change = { paths: string[]; deleted: string[]; before: RepoFile[]; trailers: Map<string, string[]>; loop: boolean };
 export type Hit = { path: string; line: number; message: string };
 export type Comment = { line: number; text: string };
 export type Code = RepoFile & { sf: ts.SourceFile; comments: Comment[] };

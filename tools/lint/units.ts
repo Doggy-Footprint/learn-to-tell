@@ -84,6 +84,25 @@ export function unitPath(repo: Repo): Hit[] {
   return hits;
 }
 
+// The checks a loop is judged by, and the version field whose change publishes a release.
+const guardrails = [".claude-plugin/", ".github/", ".gitignore", "AGENTS.md", "CLAUDE.md", "SELF-ITERATION-LOOP.md", "package-lock.json", "package.json", "tools/lint/", "tsconfig.json"];
+const escapeTrailers = ["Cross-unit", "Test-removed"];
+
+export function loopGuard(repo: Repo): Hit[] {
+  const change = repo.change;
+  if (change === undefined || !change.loop) return [];
+  const guarded = (path: string): boolean => guardrails.some((g) => (g.endsWith("/") ? path.startsWith(g) : path === g));
+  const touched = [...change.paths, ...change.deleted].filter(guarded).sort();
+  return [
+    ...touched.map((path) => ({ path, line: 0, message: "루프 브랜치가 guardrail 파일을 고쳤다. 변경을 되돌리고 .wt/<iteration-name>/patches/에 패치로 남긴다" })),
+    ...escapeTrailers.filter((key) => change.trailers.has(key)).map((key) => ({
+      path: ".",
+      line: 0,
+      message: `루프 브랜치는 ${key}: trailer로 규칙을 피하지 않는다. 단위마다 브랜치를 나누고, 테스트를 줄여야 하면 패치로 남긴다`,
+    })),
+  ];
+}
+
 export function unitScope(repo: Repo): Hit[] {
   const change = repo.change;
   if (change === undefined || hasTrailer(change, "Cross-unit")) return [];

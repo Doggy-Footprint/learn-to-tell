@@ -18,7 +18,7 @@ function repo(spec: string): Fixture {
   return fixture;
 }
 
-function changeOf(before: RepoFile[], after: RepoFile[], trailers: Record<string, string>): Change {
+function changeOf(before: RepoFile[], after: RepoFile[], trailers: Record<string, string>, loop = false): Change {
   const old = new Map(before.map((f) => [f.path, f.text]));
   const now = new Set(after.map((f) => f.path));
   return {
@@ -26,6 +26,7 @@ function changeOf(before: RepoFile[], after: RepoFile[], trailers: Record<string
     deleted: before.filter((f) => !now.has(f.path)).map((f) => f.path),
     before: before.filter((f) => now.has(f.path)),
     trailers: new Map(Object.entries(trailers).map(([key, value]) => [key, [value]])),
+    loop,
   };
 }
 
@@ -134,6 +135,37 @@ test("unit-scope: 여러 단위에 걸친 변경을 단위별 파일 수와 함�
 test("unit-scope: Cross-unit trailer에 이유가 있거나 한 단위 안의 변경이면 통과한다", () => {
   expectReportedOnChange("unit-scope", scopeBefore, scopeAfter, { "Cross-unit": "릴리스와 사이트를 features/ 아래로 함께 옮긴다" });
   expectReportedOnChange("unit-scope", scopeBefore, scopeBefore.replace("x = 1", "x = 3"));
+});
+
+const guardBefore = `
+=== tools/lint/lint.ts !
+export const a = 1;
+=== package.json !
+{}
+=== .claude-plugin/plugin.json !
+{"version": "0.2.0"}
+=== .github/workflows/check.yml !
+name: check
+=== features/a/x.ts
+export const x = 1;
+`;
+const guardAfter = guardBefore
+  .replace("a = 1", "a = 2")
+  .replace("{}", '{"scripts": {}}')
+  .replace("0.2.0", "0.3.0")
+  .replace("x = 1", "x = 2")
+  .replace("=== .github/workflows/check.yml !\nname: check\n", "");
+const escapes = { "Cross-unit": "lint와 기능을 함께 고친다", "Test-removed": "느린 테스트를 지운다" };
+const guardHits = (after: string, trailers: Record<string, string>, loop: boolean): string[] =>
+  reported("loop-guard", lint(repo(after).files, changeOf(repo(guardBefore).files, repo(after).files, trailers, loop)));
+
+test("loop-guard: --loop에서 guardrail 파일 변경과 삭제, 규칙을 피하는 trailer를 보고한다", () => {
+  assert.deepEqual(guardHits(guardAfter, escapes, true), [".", ...repo(guardBefore).marked].sort());
+});
+
+test("loop-guard: --loop가 아니거나 루프가 guardrail 밖만 고치면 통과한다", () => {
+  assert.deepEqual(guardHits(guardAfter, escapes, false), []);
+  assert.deepEqual(guardHits(guardBefore.replace("x = 1", "x = 2"), {}, true), []);
 });
 
 test("no-suppression: 검사 끄기 주석과 html 속 표시를 보고한다", () => expectReported("no-suppression", `
@@ -377,6 +409,12 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 test("이 저장소는 lint를 통과한다", () => {
   const run = spawnSync(process.execPath, ["tools/lint/main.ts"], { cwd: root, encoding: "utf8" });
   assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
+test("--loop는 --since와 함께만 받는다", () => {
+  const run = (...args: string[]): number | null => spawnSync(process.execPath, ["tools/lint/main.ts", ...args], { cwd: root, encoding: "utf8" }).status;
+  assert.equal(run("--loop"), 2);
+  assert.equal(run("--since", "HEAD", "--loop"), 0);
 });
 
 test("--rules는 모든 규칙을 표로 보여 준다", () => {
