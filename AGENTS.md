@@ -32,3 +32,26 @@ Learn to Tell은 agent와 일하는 사람이 모르는 개념을 그 자리에�
 - 단서. 키워드 하나와 이야기 한 줄이다. 나중에 단서만 보고 장면을 떠올리는지 잰다.
 - judge. 장면을 채점하는 code 검사와 LLM 검사를 함께 부르는 이름이다.
 - 개선 고리. judge의 점수로 스킬을 고치는 반복이다.
+
+## 격리 단위
+
+격리 단위는 폴더 하나다. 단위끼리 파일을 함께 쓰지 않는다. 그래서 서로 다른 단위를 고치는 agent는 동시에 일해도 서로의 결과를 바꾸지 않는다.
+
+- `features/<이름>/`. 기능 하나다. 지금은 `features/release/`와 `features/site/`가 있다.
+- `skills/<이름>/`. 배포하는 스킬 하나다. plugin 형식이 이 위치를 정한다.
+- `tools/<이름>/`. 개발 도구 하나다. 지금은 `tools/lint/`가 있다.
+- 다른 도구가 위치를 정한 파일은 그 파일을 쓰는 단위에 속한다. `.claude-plugin/plugin.json`과 `.github/workflows/release.yml`은 `features/release/`에, `vercel.json`은 `features/site/`에 속한다.
+- 나머지 파일은 공용이다. `package.json`, `tsconfig.json`, CI 설정, 문서가 공용이다.
+
+새 기능은 `features/<이름>/` 폴더를 만들어 시작한다. 공용 파일에 등록하지 않는다. lint와 test가 폴더를 찾아 검사한다.
+
+### 일하는 규칙
+
+- 한 브랜치는 한 단위만 고친다. 공용 파일은 공용 파일만 고치는 브랜치에서 고친다.
+- 여러 단위를 함께 고쳐야 하면 커밋 하나에 `Cross-unit: <이유>` trailer를 단다.
+- 다른 단위의 코드는 그 단위의 `index.ts`에서만 가져온다.
+- 코드는 TypeScript로 쓴다. Node가 `.ts`를 빌드 없이 실행한다.
+- 테스트를 지우거나 줄이면 커밋 하나에 `Test-removed: <이유>` trailer를 단다.
+- 커밋 전에 `npm run check`를 돌린다. CI도 같은 명령을 돌린다.
+
+규칙 목록은 `npm run lint -- --rules`가 출력한다. 목록을 이 문서에 옮겨 적지 않는다. 손으로 맞추는 목록은 어긋난다.

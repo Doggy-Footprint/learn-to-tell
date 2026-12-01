@@ -1,0 +1,27 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [dev, master]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+      # A branch into dev changes one unit. dev into master carries many units by design.
+      - if: github.event_name == 'pull_request' && github.base_ref != 'master'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/lint/main.ts --since "origin/$BASE_REF"
