@@ -4,9 +4,7 @@
   "scripts": {
     "build:zip": "node scripts/build.mjs zip",
     "build:kit": "node scripts/build.mjs kit",
-    "build:css": "node scripts/build.mjs css",
-    "check:version": "node scripts/build.mjs version",
-    "check:css": "node scripts/build.mjs css --check"
+    "check:version": "node scripts/build.mjs version"
   },
   "license": "MIT"
 }
