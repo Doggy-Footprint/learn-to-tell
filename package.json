@@ -6,7 +6,9 @@
     "build:zip": "node features/release/build.ts zip",
     "build:kit": "node features/release/build.ts kit",
     "check:version": "node features/release/build.ts version",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "lint": "node tools/lint/main.ts",
+    "check": "node tools/lint/main.ts && tsc && node --test 'features/**/*.test.ts' 'skills/**/*.test.ts' 'tools/**/*.test.ts'"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
