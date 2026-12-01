@@ -17,7 +17,12 @@ export const boolean: Parser<boolean> = (value, at) => typeof value === "boolean
 export const array = <T>(item: Parser<T>): Parser<T[]> => (value, at) =>
   Array.isArray(value) ? value.map((x, i) => item(x, `${at}[${i}]`)) : fail(at, "배열", value);
 
-export const nullable = <T>(inner: Parser<T>): Parser<T | null> => (value, at) => value === null ? null : inner(value, at);
+export const record = <T>(item: Parser<T>): Parser<Record<string, T>> => (value, at) =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).map(([key, x]) => [key, item(x, `${at}.${key}`)]))
+    : fail(at, "객체", value);
+
+export const nullable =<T>(inner: Parser<T>): Parser<T | null> => (value, at) => value === null ? null : inner(value, at);
 
 export const optional = <T>(inner: Parser<T>): Parser<T | undefined> => (value, at) => value === undefined ? undefined : inner(value, at);
 

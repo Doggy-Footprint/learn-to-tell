@@ -9,11 +9,12 @@ export type Report = { scene: string; cuts: number; findings: Finding[]; shots: 
 export type Options = { out?: string; tabs?: number };
 
 export const outDir = (out: string, scene: string): string => join(out, basename(scene, extname(scene)));
+export const shotFile = (cut: number, theme: Theme): string => `cut-${cut}-${theme}.png`;
 
 function save(dir: string, views: View[], report: Report): Report {
   mkdirSync(dir, { recursive: true });
   const shots = views.map(({ cut, theme, png }) => {
-    const path = resolve(dir, `cut-${cut}-${theme}.png`);
+    const path = resolve(dir, shotFile(cut, theme));
     writeFileSync(path, png);
     return { cut, theme, path };
   });
