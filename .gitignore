@@ -2,3 +2,4 @@
 dist/
 features/release/ltt-kit/*
 !features/release/ltt-kit/package.json
+node_modules/

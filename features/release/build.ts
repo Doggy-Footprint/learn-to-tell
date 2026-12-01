@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -9,20 +8,23 @@ const SKILL = join(ROOT, "skills/learn-to-tell");
 const KIT_SRC = join(SKILL, "kit");
 const DIST = join(ROOT, "dist");
 const KIT_PKG = join(ROOT, "features/release/ltt-kit");
-const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), "utf8"));
 
-const version = () => readJson(".claude-plugin/plugin.json").version;
+function readVersion(path: string): string {
+  const json: unknown = JSON.parse(readFileSync(join(ROOT, path), "utf8"));
+  if (typeof json === "object" && json !== null && "version" in json && typeof json.version === "string") return json.version;
+  throw new Error(`${path}: no string "version" field`);
+}
 
 // plugin.json is the single version source; the kit package must match so a standalone lesson's pinned CDN URL
 // (built from <skill>/VERSION in the zip) points at the kit that shipped with that skill.
-function checkVersion() {
-  const v = version(), kit = readJson("features/release/ltt-kit/package.json").version;
+function checkVersion(): string {
+  const v = readVersion(".claude-plugin/plugin.json"), kit = readVersion("features/release/ltt-kit/package.json");
   if (kit !== v) throw new Error(`features/release/ltt-kit/package.json version ${kit} != .claude-plugin/plugin.json ${v}`);
   return v;
 }
 
 // claude.ai runs no hooks, so hooks/ is dropped.
-function zip() {
+function zip(): string {
   const v = checkVersion();
   const stage = join(DIST, "stage");
   rmSync(stage, { recursive: true, force: true });
@@ -40,7 +42,7 @@ function zip() {
   return file;
 }
 
-function kit() {
+function kit(): string {
   checkVersion();
   for (const f of ["vendor", "API.md", "api"]) rmSync(join(KIT_PKG, f), { recursive: true, force: true });
   for (const e of readdirSync(KIT_PKG, { withFileTypes: true })) {
@@ -51,16 +53,17 @@ function kit() {
   return KIT_PKG;
 }
 
-const cmds = { version: checkVersion, zip, kit };
-const cmd = process.argv[2];
-if (!cmds[cmd]) {
-  console.error(`usage: build.mjs ${Object.keys(cmds).join("|")}`);
+const cmds: Record<string, () => string> = { version: checkVersion, zip, kit };
+const cmd = process.argv[2] ?? "";
+const run = cmds[cmd];
+if (!run) {
+  console.error(`usage: build.ts ${Object.keys(cmds).join("|")}`);
   process.exit(2);
 }
 mkdirSync(DIST, { recursive: true });
 try {
-  console.log(cmds[cmd](...process.argv.slice(3)));
+  console.log(run());
 } catch (e) {
-  console.error(`build.mjs ${cmd}: ${e.message}`);
+  console.error(`build.ts ${cmd}: ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);
 }

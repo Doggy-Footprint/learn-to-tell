@@ -1,10 +1,16 @@
 {
   "name": "learn-to-tell",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build:zip": "node features/release/build.mjs zip",
-    "build:kit": "node features/release/build.mjs kit",
-    "check:version": "node features/release/build.mjs version"
+    "build:zip": "node features/release/build.ts zip",
+    "build:kit": "node features/release/build.ts kit",
+    "check:version": "node features/release/build.ts version",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "6.0.3"
   },
   "license": "MIT"
 }
