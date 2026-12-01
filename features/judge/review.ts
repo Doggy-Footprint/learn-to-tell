@@ -148,7 +148,7 @@ ${choices.map(([value, label]) => `<label><input type="radio" name="a${i}" value
 // A cut block also offers the cut before it, since the change checks compare the two.
 function block(name: string, at: number | null, cards: string, before: boolean): string {
   const earlier = before && at !== null && at > 1 ? `<details><summary>앞 컷(컷 ${at - 1}) 보기</summary>${shot(name, at - 1)}</details>` : "";
-  const figure = at === null ? "" : `<div class="figure">${shot(name, at)}${earlier}</div>`;
+  const figure = at === null ? "" : `<div class="figure">${earlier}${shot(name, at)}</div>`;
   return `<div class="block${at === null ? "" : " has-shot"}">${figure}<div class="cards">${cards}</div></div>`;
 }
 
