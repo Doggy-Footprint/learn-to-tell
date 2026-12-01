@@ -20,7 +20,13 @@
 - `.claude-plugin/plugin.json`의 version 변경. master에 들어가면 npm에 배포된다.
 - 데이터 삭제, 외부 메시지.
 
+## guardrail
+
+루프 브랜치 이름은 `loop/<이름>` 꼴이다. 커밋 전에 `node tools/lint/main.ts --since <부모 브랜치> --loop`를 돌린다. PR이면 CI가 같은 검사를 돈다. `--loop`는 guardrail 파일 변경과 `Cross-unit:`, `Test-removed:` trailer를 막는다. guardrail 목록은 `tools/lint/units.ts`의 `guardrails`다.
+
 guardrail 파일을 고쳐야 하면 `.wt/<iteration-name>/patches/`에 패치를 남기고 기록한 뒤 다른 일로 넘어간다. 사람을 기다리지 않는다.
+
+PR의 CI는 그 PR이 가진 workflow 파일로 돈다. 그래서 CI 파일을 고친 PR은 이 검사를 끌 수 있다. lint는 그런 변경을 보고하지만, 막는 것은 사람의 검토다.
 
 ## 기록
 
