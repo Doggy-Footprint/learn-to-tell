@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { agreement, cells, judgeScene, type Run, type Scene, type Spawned } from "./llm.ts";
 import { ParseError } from "./parse.ts";
 import { review } from "./review.ts";
 
+const main = fileURLToPath(new URL("./main.ts", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "ltt-llm-test-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
@@ -139,4 +142,62 @@ test("검토할 1회차 결과가 하나도 없으면 오류가 난다", () => {
   const out = join(root, "empty");
   sceneDir(out, "noise", 2);
   assert.throws(() => review(out), /llm-1\.json/);
+});
+
+const fakeClaude = `#!/usr/bin/env node
+const fs = require("node:fs");
+let input = "";
+process.stdin.setEncoding("utf8").on("data", (c) => { input += c; }).on("end", () => {
+  fs.writeFileSync(process.env.FAKE_SEEN, JSON.stringify({ files: fs.readdirSync(process.cwd()), session: process.env.CLAUDE_CODE_SESSION_ID ?? null }));
+  process.stdout.write(fs.readFileSync(process.env.FAKE_OUT, "utf8"));
+  process.exitCode = Number(process.env.FAKE_CODE);
+});
+`;
+
+test("CLI: --llm은 회차마다 llm-N.json을 쓰고 지적과 일치를 찍으며, 실패하면 3으로 끝나고 그 회차 파일을 지운다", () => {
+  const out = join(root, "cli");
+  const scene = sceneDir(out, "noise", 3);
+  const intents = join(root, "intents.json");
+  writeFileSync(intents, JSON.stringify({ noise: intent }));
+  const bin = join(root, "claude");
+  writeFileSync(bin, fakeClaude);
+  chmodSync(bin, 0o755);
+  const canned = join(root, "canned.jsonl"), seen = join(root, "seen.json");
+  const cli = (code: number, spawned: Spawned, args = ["--llm", out, "--intents", intents]) => {
+    writeFileSync(canned, spawned.stdout);
+    return spawnSync(process.execPath, [main, ...args], {
+      encoding: "utf8",
+      env: { ...process.env, CLAUDE: bin, FAKE_OUT: canned, FAKE_SEEN: seen, FAKE_CODE: String(code), CLAUDE_CODE_SESSION_ID: "parent" },
+    });
+  };
+
+  const good = cli(0, ok(answer));
+  assert.equal(good.status, 1, good.stderr);
+  assert.match(good.stdout, /^scenes\/noise\.html 2 r2 llm-picture-silent 문제 점\. /m);
+  assert.match(good.stdout, /^scenes\/noise\.html 일치 14\/14 \(100%\)/m);
+  assert.match(good.stdout, /^호출 2번, 비용 \$0\.50$/m);
+  assert.deepEqual(JSON.parse(readFileSync(seen, "utf8")), { files: [], session: null });
+  const saved = JSON.parse(readFileSync(join(scene.dir, "llm-2.json"), "utf8")) as { findings: unknown[]; output: unknown };
+  assert.equal(saved.findings.length, 6);
+  assert.deepEqual(saved.output, answer);
+
+  const reviewed = cli(0, ok(answer), ["--review", out]);
+  assert.equal(reviewed.status, 0, reviewed.stderr);
+  assert.ok(existsSync(join(out, "review.html")));
+
+  const bad = cli(1, badModel);
+  assert.equal(bad.status, 3);
+  assert.match(bad.stderr, /selected model/);
+  assert.ok(!existsSync(join(scene.dir, "llm-1.json")));
+});
+
+test("CLI: --llm 인자나 의도가 틀리면 모델을 부르지 않고 2로 끝난다", () => {
+  const out = join(root, "args");
+  sceneDir(out, "noise", 2);
+  const intents = join(root, "other-intents.json");
+  writeFileSync(intents, JSON.stringify({ other: intent }));
+  for (const args of [["--llm", out], ["--llm", out, "--intents", intents], ["--llm", out, "--intents", intents, "--runs", "0"], ["--review"]]) {
+    const r = spawnSync(process.execPath, [main, ...args], { encoding: "utf8", env: { ...process.env, CLAUDE: join(root, "no-claude") } });
+    assert.equal(r.status, 2, `${args.join(" ")}\n${r.stderr}`);
+  }
 });
