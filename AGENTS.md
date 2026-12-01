@@ -56,7 +56,6 @@ Learn to Tell은 agent와 일하는 사람이 모르는 개념을 그 자리에�
 
 규칙 목록은 `npm run lint -- --rules`가 출력한다. 목록을 이 문서에 옮겨 적지 않는다. 손으로 맞추는 목록은 어긋난다.
 
-## Automation
+## 자동화
 
-This rules applies when user requests automated self QA & improvement iteration loop. You don't need to read unless your requests.  
-See `SELF-ITERATION-LOOP.md`.
+사용자가 자동 QA와 개선 루프를 요청할 때만 [SELF-ITERATION-LOOP.md](SELF-ITERATION-LOOP.md)를 읽고 따른다.
