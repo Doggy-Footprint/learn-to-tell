@@ -55,3 +55,8 @@ Learn to Tell은 agent와 일하는 사람이 모르는 개념을 그 자리에�
 - 커밋 전에 `npm run check`를 돌린다. CI도 같은 명령을 돌린다.
 
 규칙 목록은 `npm run lint -- --rules`가 출력한다. 목록을 이 문서에 옮겨 적지 않는다. 손으로 맞추는 목록은 어긋난다.
+
+## Automation
+
+This rules applies when user requests automated self QA & improvement iteration loop. You don't need to read unless your requests.  
+See `SELF-ITERATION-LOOP.md`.
