@@ -1,9 +1,4 @@
 .env
-agent-docs/specs/.active
-agent-docs/specs/.running/
-agent-docs/specs/.seed/
-.harness/sessions/.running/
-.harness/**/__pycache__
 tmp/
 dist/
 packages/ltt-kit/*
@@ -11,5 +6,3 @@ packages/ltt-kit/*
 node_modules
 measurements
 experiments/rubric-sources/
-.harness/sessions/progress-*.json
-.harness/sessions/progress-*.d/

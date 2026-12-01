@@ -74,8 +74,6 @@ judge에게 영상을 줄 수 없으니 스크린샷을 일정 간격으로 찍�
 
 ## 더 보기
 
-- 전체 실험 기록(결정, 사전 등록, 수치, 독립 검토): [`agent-docs/todos/8712abeff5bd7bee-user-perspective-llm-judge.md`](agent-docs/todos/8712abeff5bd7bee-user-perspective-llm-judge.md)
-- 실패한 접근과 다시 시도할 조건: [`agent-docs/try-n-fail/`](agent-docs/try-n-fail/)
 - 측정 도구: [`experiments/scene-pipeline/measure/`](experiments/scene-pipeline/measure/) · judge: [`label_judge.py`](experiments/scene-pipeline/label_judge.py)
 
 ## 설치
