@@ -2,9 +2,9 @@
   "name": "learn-to-tell",
   "private": true,
   "scripts": {
-    "build:zip": "node scripts/build.mjs zip",
-    "build:kit": "node scripts/build.mjs kit",
-    "check:version": "node scripts/build.mjs version"
+    "build:zip": "node features/release/build.mjs zip",
+    "build:kit": "node features/release/build.mjs kit",
+    "check:version": "node features/release/build.mjs version"
   },
   "license": "MIT"
 }

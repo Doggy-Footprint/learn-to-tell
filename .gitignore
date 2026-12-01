@@ -1,4 +1,4 @@
 .env
 dist/
-packages/ltt-kit/*
-!packages/ltt-kit/package.json
+features/release/ltt-kit/*
+!features/release/ltt-kit/package.json

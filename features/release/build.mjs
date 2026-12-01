@@ -4,11 +4,11 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } f
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SKILL = join(ROOT, "skills/learn-to-tell");
 const KIT_SRC = join(SKILL, "kit");
 const DIST = join(ROOT, "dist");
-const KIT_PKG = join(ROOT, "packages/ltt-kit");
+const KIT_PKG = join(ROOT, "features/release/ltt-kit");
 const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), "utf8"));
 
 const version = () => readJson(".claude-plugin/plugin.json").version;
@@ -16,8 +16,8 @@ const version = () => readJson(".claude-plugin/plugin.json").version;
 // plugin.json is the single version source; the kit package must match so a standalone lesson's pinned CDN URL
 // (built from <skill>/VERSION in the zip) points at the kit that shipped with that skill.
 function checkVersion() {
-  const v = version(), kit = readJson("packages/ltt-kit/package.json").version;
-  if (kit !== v) throw new Error(`packages/ltt-kit/package.json version ${kit} != .claude-plugin/plugin.json ${v}`);
+  const v = version(), kit = readJson("features/release/ltt-kit/package.json").version;
+  if (kit !== v) throw new Error(`features/release/ltt-kit/package.json version ${kit} != .claude-plugin/plugin.json ${v}`);
   return v;
 }
 
