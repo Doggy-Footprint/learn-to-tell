@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>장면</title>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --ink: #17202a; --muted: #5d6b78; --line: #c8d0d8;
+  --new: #c2410c; --new-bg: rgba(194, 65, 12, .12); --alt: #0e7490; --alt-bg: rgba(14, 116, 144, .12);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121820; --panel: #1a222b; --ink: #e6ebf0; --muted: #9aa7b3; --line: #3a4652;
+    --new: #ff8a4c; --new-bg: rgba(255, 138, 76, .16); --alt: #4cc3d6; --alt-bg: rgba(76, 195, 214, .16);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121820; --panel: #1a222b; --ink: #e6ebf0; --muted: #9aa7b3; --line: #3a4652;
+  --new: #ff8a4c; --new-bg: rgba(255, 138, 76, .16); --alt: #4cc3d6; --alt-bg: rgba(76, 195, 214, .16);
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; animation: none !important; transition: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; gap: 16px; }
+h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
+#say { margin: 0; font-size: 18px; font-weight: 500; min-height: 3.2em; }
+#stage { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-height: 240px; }
+#stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; fill: var(--ink); font-family: inherit; }
+#cue { margin: 0; padding: 14px 16px; border-left: 4px solid var(--new); background: var(--new-bg); border-radius: 4px; }
+#cue b { display: block; font-size: 20px; }
+nav { display: flex; align-items: center; gap: 12px; }
+#count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 16px; cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible { outline: 2px solid var(--alt); outline-offset: 2px; }
+.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.box.open { fill: var(--new-bg); stroke: var(--new); }
+.name { font-size: 14px; }
+.num { fill: var(--muted); font-size: 14px; }
+.note { font-size: 15px; }
+.big { font-size: 22px; font-weight: 600; }
+.hot { fill: var(--new); font-weight: 600; }
+.card { fill: var(--alt-bg); stroke: var(--alt); stroke-width: 1.5; }
+.card.fresh { fill: var(--new-bg); stroke: var(--new); }
+.row.fresh { fill: var(--new-bg); }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p id="say"></p>
+  <div id="stage"></div>
+  <p id="cue" hidden><b id="cue-word"></b><span id="cue-story"></span></p>
+  <nav><button id="prev">이전</button><span id="count"></span><button id="next">다음</button></nav>
+</main>
+<script>
+const NAMES = ['하늘', '도윤', '서아', '지호', '은우', '민지', '수아', '하준'];
+const svg = (height, body) => `<svg viewBox="0 0 360 ${height}" role="img">${body}</svg>`;
+
+function shelf(names, look) {
+  return names.map((name, i) => {
+    const x = 6 + i * 39;
+    const mark = look(i);
+    return `<rect class="box${mark ? ' open' : ''}" x="${x}" y="4" width="36" height="40" rx="4"/>`
+      + `<text class="name${mark === 'hot' ? ' hot' : ''}" x="${x + 18}" y="29" text-anchor="middle">${name}</text>`
+      + `<text class="num" x="${x + 18}" y="64" text-anchor="middle">${i + 1}</text>`;
+  }).join('');
+}
+
+function opened(count, y) {
+  return `<text class="note" x="6" y="${y}">연 상자 <tspan class="hot">${count}개</tspan></text>`;
+}
+
+function table(rows, y, fresh) {
+  const height = 34 + rows.length * 22;
+  const lines = rows.map(([name, box], i) => {
+    const top = y + 30 + i * 22;
+    const isFresh = fresh === name;
+    return (isFresh ? `<rect class="row fresh" x="200" y="${top - 2}" width="150" height="22"/>` : '')
+      + `<text class="name${isFresh ? ' hot' : ''}" x="214" y="${top + 15}">${name} → ${box}</text>`;
+  }).join('');
+  return `<rect class="card${fresh === 'all' ? ' fresh' : ''}" x="200" y="${y}" width="150" height="${height}" rx="6"/>`
+    + `<text class="note" x="214" y="${y + 22}">표 (가나다순)</text>${lines}`;
+}
+
+const SORTED = NAMES.map((name, i) => [name, i + 1]).sort((a, b) => a[0].localeCompare(b[0], 'ko'));
+
+const SCENE = {
+  title: '상자 속 이름, 빨리 찾기',
+  cue: { word: '인덱스', story: "상자가 800개여도 표만 보고 '민지'의 상자 하나를 열었지만, '가람'을 넣을 때는 표에도 한 줄을 끼워야 했다." },
+  cuts: [
+    {
+      say: "상자 8개에 번호를 붙이고 이름표를 하나씩 넣었다. 이제 <b>'민지'</b>를 찾는다.",
+      draw(stage) { stage.innerHTML = svg(76, shelf(NAMES, () => false)); },
+    },
+    {
+      say: '앞에서부터 하나씩 열면 6번째 상자에서야 나온다.',
+      draw(stage) { stage.innerHTML = svg(110, shelf(NAMES, (i) => i < 5 ? 'open' : i === 5 ? 'hot' : false) + opened(6, 100)); },
+    },
+    {
+      say: '이름을 가나다순으로 적고 상자 번호를 단 표를 옆에 둔다. 이런 표를 <b>인덱스</b>라고 부른다.',
+      draw(stage) {
+        stage.innerHTML = svg(330, shelf(NAMES, (i) => i === 5 ? 'hot' : false) + opened(1, 100)
+          + `<text class="note" x="6" y="140">표에서 민지 → 6을 보고</text><text class="note" x="6" y="162">6번 상자만 연다.</text>`
+          + table(SORTED, 82, 'all'));
+      },
+    },
+    {
+      say: "새 이름 <b>'가람'</b>이 왔다. 표를 둔 뒤로 이름을 넣는 일은 어떻게 될까?",
+      guess: true,
+      draw(stage, scene) {
+        stage.innerHTML = svg(330, shelf(NAMES, () => false)
+          + `<rect class="box open" x="40" y="120" width="60" height="40" rx="4"/><text class="name hot" x="70" y="145" text-anchor="middle">가람</text>`
+          + table(SORTED, 82, ''))
+          + `<div class="choices"><button data-pick="box">상자에만 넣으면 끝</button><button data-pick="both">표에도 한 줄을 끼운다</button></div>`;
+        for (const button of stage.querySelectorAll('button')) {
+          button.onclick = () => { scene.memo.pick = button.dataset.pick; scene.next(); };
+        }
+      },
+    },
+    {
+      say: "표는 가나다순이라 <b>'가람'</b>을 맨 위에 끼워야 한다. 이름을 넣을 때마다 표도 고친다.",
+      draw(stage, scene) {
+        const names = [...NAMES, '가람'];
+        const rows = [['가람', 9], ...SORTED];
+        const answer = scene.memo.pick === undefined ? '' : scene.memo.pick === 'both' ? '맞혔다.' : '표도 고쳐야 했다.';
+        stage.innerHTML = svg(350, shelf(names, (i) => i === 8 ? 'hot' : false)
+          + `<text class="note" x="6" y="140">넣을 때 할 일 2가지</text><text class="note" x="6" y="162">상자 + 표 한 줄</text>`
+          + (answer === '' ? '' : `<text class="note hot" x="6" y="190">${answer}</text>`)
+          + table(rows, 82, '가람'));
+      },
+    },
+    {
+      say: '상자를 늘려 보며 표가 있을 때와 없을 때를 견주어 본다.',
+      draw(stage) {
+        let boxes = 8;
+        const paint = () => {
+          const grown = boxes > 8 ? ' hot' : '';
+          const side = (x, title, find, put) => `<rect class="card" x="${x}" y="4" width="170" height="150" rx="6"/>`
+            + `<text class="note" x="${x + 12}" y="30">${title}</text>`
+            + `<text class="note" x="${x + 12}" y="62">찾을 때 여는 상자</text><text class="big${find[1]}" x="${x + 12}" y="90">${find[0]}</text>`
+            + `<text class="note" x="${x + 12}" y="120">넣을 때 할 일</text><text class="note" x="${x + 12}" y="142">${put}</text>`;
+          stage.innerHTML = svg(158, side(4, '표 없이', [`최대 ${boxes}개`, grown], '상자 1가지')
+            + side(186, '표(인덱스) 있이', ['1개', ''], '상자 + 표 한 줄'))
+            + `<div class="choices"><button id="more">상자 10배로 넣기</button><button id="reset">처음으로</button></div>`;
+          stage.querySelector('#more').disabled = boxes >= 800;
+          stage.querySelector('#more').onclick = () => { boxes *= 10; paint(); };
+          stage.querySelector('#reset').onclick = () => { boxes = 8; paint(); };
+        };
+        paint();
+      },
+    },
+  ],
+};
+
+(function (scene) {
+  const $ = (id) => document.getElementById(id);
+  const n = scene.cuts.length;
+  const api = { memo: {}, next: () => go(cur + 1) };
+  let cur = 1;
+
+  function go(k) { location.hash = 'cut-' + Math.min(n, Math.max(1, k)); }
+
+  function read() {
+    const m = /^#cut-(\d+)$/.exec(location.hash);
+    const k = m ? Number(m[1]) : 1;
+    return k >= 1 && k <= n ? k : 1;
+  }
+
+  function render() {
+    cur = read();
+    const cut = scene.cuts[cur - 1];
+    const last = cur === n;
+    $('say').innerHTML = cut.say;
+    $('stage').replaceChildren();
+    cut.draw($('stage'), api);
+    $('cue').hidden = !last;
+    $('cue-word').textContent = scene.cue.word;
+    $('cue-story').textContent = scene.cue.story;
+    $('prev').disabled = cur === 1;
+    $('next').hidden = last || Boolean(cut.guess);
+    $('count').textContent = cur + ' / ' + n;
+    document.documentElement.dataset.cut = cur;
+    scrollTo(0, 0);
+  }
+
+  document.title = scene.title;
+  $('title').textContent = scene.title;
+  document.documentElement.dataset.cuts = n;
+  $('prev').onclick = () => go(cur - 1);
+  $('next').onclick = () => go(cur + 1);
+  addEventListener('keydown', (e) => {
+    if (e.target.closest('input, select, textarea')) return;
+    if (e.key === 'ArrowLeft') go(cur - 1);
+    if (e.key === 'ArrowRight' && !scene.cuts[cur - 1].guess) go(cur + 1);
+  });
+  addEventListener('hashchange', render);
+  render();
+})(SCENE);
+</script>
+</body>
+</html>
