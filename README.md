@@ -12,6 +12,7 @@ Learn to Tell은 agent와 일하는 사람이 모르는 개념을 그 자리에�
 	- 핵심 개념의 직관이 그림에 없다.
 	- 글이 설명을 다 한다.
 - 화면 결함과 사실 오류는 기본 검사에 넣는다.
+- LLM judge의 판정 지시문은 [features/judge/skill/SKILL.md](features/judge/skill/SKILL.md)다. 고칠 때는 `/skill-creator:skill-creator`를 쓰고, `node features/judge/main.ts --evals features/judge/skill/evals/evals.json --out <폴더>`로 결함 탐지가 줄지 않았는지 확인한다.
 
 ## 사용자가 주는 자원
 
