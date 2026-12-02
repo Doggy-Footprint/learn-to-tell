@@ -19,6 +19,8 @@ export type View = {
   probe: Probe;
   moved: boolean;
   png: Buffer;
+  // The stage alone, without title or sentence, in the light theme only. Null when the stage has no height.
+  picture: Buffer | null;
   choices: Choice[];
 };
 export type Observation = { scene: string; facts: Facts; views: View[] };
@@ -49,8 +51,8 @@ async function run(tab: Tab, fn: (...args: never[]) => unknown, ...args: (string
   return r.value;
 }
 
-async function screenshot(tab: Tab, height: number): Promise<Buffer> {
-  const clip = { x: 0, y: 0, width, height: Math.max(1, height), scale: 1 };
+async function screenshot(tab: Tab, y: number, height: number): Promise<Buffer> {
+  const clip = { x: 0, y, width, height: Math.max(1, height), scale: 1 };
   const shot = captured(await tab.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip }), "Page.captureScreenshot");
   return Buffer.from(shot.data, "base64");
 }
@@ -100,16 +102,17 @@ async function visit(tab: Tab, page: string, cut: number, theme: Theme): Promise
   await run(tab, settle);
   const facts = await readFacts(tab);
   const shown = probed(await run(tab, probe), "probe");
-  const png = await screenshot(tab, shown.height);
+  const png = await screenshot(tab, 0, shown.height);
   await sleep(motionGap);
-  const moved = !png.equals(await screenshot(tab, shown.height));
+  const moved = !png.equals(await screenshot(tab, 0, shown.height));
+  const picture = theme === "light" && shown.stageHeight > 0 ? await screenshot(tab, shown.stageTop, shown.stageHeight) : null;
   const errors = [...events.errors];
   const choices: Choice[] = [];
   if (theme === "light" && typeof facts !== "string" && facts.guess[cut - 1] === true) {
     for (const [i, label] of shown.buttons.entries()) choices.push({ label, shown: string(await run(tab, choose, cut, i), "choose") });
   }
   await Promise.all(events.blocked);
-  return { view: { cut, theme, errors, requests: events.requests, probe: shown, moved, png, choices }, facts };
+  return { view: { cut, theme, errors, requests: events.requests, probe: shown, moved, png, picture, choices }, facts };
 }
 
 export type Slot = <T>(task: () => Promise<T>) => Promise<T>;

@@ -2,24 +2,18 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { shotFile } from "./judge.ts";
+import { pictureFile, shotFile, type Kind, type Screen } from "./judge.ts";
+import { blindSchema, ledger, linksSchema, parseBlind, parseLinks, verdict, type Described, type Learner, type Verdict } from "./links.ts";
 import { slots } from "./observe.ts";
-import { array, boolean, nullable, number, object, optional, ParseError, record, string, unknown } from "./parse.ts";
-import { asks, checks, cutIds, prompt, schema, sceneIds, type CheckId, type Intent, type LlmRuleId } from "./rubric.ts";
+import { array, boolean, number, object, optional, record, string, unknown } from "./parse.ts";
 
 export const model = "claude-opus-5-5";
 export const effort = "high";
 
-export type Scene = { name: string; scene: string; cuts: number; dir: string };
-export type Problem = { evidence: string; problem: string; where: string; fix: string; shot: number | null };
-// One cell is one check on one cut, or on the whole scene when cut is null. No problems means the check passed.
-export type Cell = { check: CheckId; cut: number | null; problems: Problem[] };
-// shot is the cut whose screenshot shows the problem: the cut itself, or the cut the model pointed at for a scene check.
-export type LlmFinding = { rule: LlmRuleId; cut: number | null; shot: number | null; message: string; evidence: string };
-export type Judged = { scene: Scene; run: number; cost: number; seconds: number; output: unknown; cells: Cell[]; findings: LlmFinding[] };
-export type Job = { scene: Scene; intent: Intent };
-export type Outcome = { scene: Scene; runs: Judged[]; errors: string[] };
-export type Agreement = { cells: number; same: number; flagged: number; repeated: number };
+export type Scene = { name: string; scene: string; title: string; screens: Screen[]; dir: string };
+export type Judged = { scene: Scene; run: number; cost: number; seconds: number; blind: Described[]; output: unknown; verdict: Verdict };
+export type Job = { scene: Scene; learner: Learner };
+export type Outcome = { scene: Scene; learner: Learner; runs: Judged[]; errors: string[] };
 
 export type Spawned = { code: number | null; stdout: string; stderr: string };
 export type Run = (args: string[], input: string) => Promise<Spawned>;
@@ -57,16 +51,40 @@ export const spawnClaude: Run = (args, input) => new Promise((resolve, reject) =
   child.stdin.end(input);
 });
 
-type Block = { type: "text"; text: string } | { type: "image"; source: { type: "base64"; media_type: "image/png"; data: string } };
+export const skillFile = new URL("./skill/SKILL.md", import.meta.url);
 
-function content(scene: Scene, intent: Intent): Block[] {
-  const cuts = Array.from({ length: scene.cuts }, (_, i) => i + 1);
+// The judge gets the skill body. The frontmatter only says when to load the skill, which the runner already decided.
+export function instructions(): string {
+  return readFileSync(skillFile, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+}
+
+type Block = { type: "text"; text: string } | { type: "image"; source: { type: "base64"; media_type: "image/png"; data: string } };
+const say = (text: string): Block => ({ type: "text", text });
+const image = (path: string): Block => ({ type: "image", source: { type: "base64", media_type: "image/png", data: readFileSync(path).toString("base64") } });
+const kindName: Record<Kind, string> = { plain: "보통", guess: "맞혀 보기", touch: "만져 보기" };
+
+// The first call sees pictures only, so its descriptions cannot borrow from the sentences.
+function blindBlocks(scene: Scene): Block[] {
   return [
-    { type: "text", text: prompt(intent, scene.cuts) },
-    ...cuts.flatMap((cut): Block[] => [
-      { type: "text", text: `컷 ${cut}` },
-      { type: "image", source: { type: "base64", media_type: "image/png", data: readFileSync(join(scene.dir, shotFile(cut, "light"))).toString("base64") } },
-    ]),
+    say(`${instructions()}\n\n이번 호출은 1단계다. 그림 ${scene.screens.length}개가 순서대로 온다.`),
+    ...scene.screens.flatMap((s) => [say(`그림 ${s.cut}`), image(join(scene.dir, pictureFile(s.cut)))]),
+  ];
+}
+
+function linkBlocks(scene: Scene, learner: Learner, blind: Described[]): Block[] {
+  const situation = [
+    "배우는 사람",
+    `- 장면이 다루는 개념(배우는 사람은 이 이름을 모른다): ${learner.concept}`,
+    `- 이미 아는 것: ${learner.knows}`,
+    `- 막힌 결정: ${learner.decision}`,
+    `- 결정의 선택지: ${learner.options.map((o) => `"${o}"`).join(", ")}`,
+  ];
+  const terms = ["화면 글자 장부", ...ledger(scene.title, scene.screens).map((row) => `- ${row.where}: ${row.terms.length === 0 ? "없음" : row.terms.join(", ")}`)];
+  const described = ["1단계 묘사", ...blind.map((d) => `- 그림 ${d.cut}. 보이는 것: ${d.picture} 바뀐 곳: ${d.changed}`)];
+  return [
+    say(`${instructions()}\n\n이번 호출은 2단계다. 컷 ${scene.screens.length}개가 순서대로 온다.`),
+    say([...situation, "", ...terms, "", ...described].join("\n")),
+    ...scene.screens.flatMap((s) => [say(`컷 ${s.cut} (${kindName[s.kind]})`), image(join(scene.dir, shotFile(s.cut, "light")))]),
   ];
 }
 
@@ -83,11 +101,11 @@ function lines(stdout: string): unknown[] {
   });
 }
 
-async function ask(run: Run, blocks: Block[]): Promise<{ output: unknown; cost: number }> {
+async function ask(run: Run, blocks: Block[], schema: object): Promise<{ output: unknown; cost: number }> {
   const args = [
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
     "--model", model, "--effort", effort, "--tools", "", "--strict-mcp-config", "--no-session-persistence",
-    "--json-schema", JSON.stringify(schema()),
+    "--json-schema", JSON.stringify(schema),
   ];
   const { code, stdout, stderr } = await run(args, `${JSON.stringify({ type: "user", message: { role: "user", content: blocks } })}\n`);
   const last = lines(stdout).filter((l, i) => line(l, `claude 출력 ${i + 1}번째 줄`).type === "result").at(-1);
@@ -99,109 +117,44 @@ async function ask(run: Run, blocks: Block[]): Promise<{ output: unknown; cost: 
   return { output: r.structured_output, cost: r.total_cost_usd };
 }
 
-const problemShape = object({ evidence: string, problem: string, where: string, fix: string });
-const pointedShape = object({ cut: nullable(number) });
-const isCut = (n: number, cuts: number): boolean => Number.isInteger(n) && n >= 1 && n <= cuts;
-
-function items(value: unknown, at: string, max: number): unknown[] {
-  const found = array(unknown)(value, at);
-  if (found.length > max) throw new ParseError(`${at}: 항목이 ${max}개까지여야 하는데 ${found.length}개다`);
-  return found;
-}
-
-// Parses the model's structured output at the boundary. Cut 1 has no change cells even if the model filled them.
-export function cells(output: unknown, cuts: number): Cell[] {
-  const root = object({ cuts: array(record(unknown)), scene: record(unknown) })(output, "답");
-  const byCut = new Map<number, Record<string, unknown>>();
-  root.cuts.forEach((entry, i) => {
-    const cut = number(entry["cut"], `답.cuts[${i}].cut`);
-    if (!isCut(cut, cuts) || byCut.has(cut)) throw new ParseError(`답.cuts[${i}].cut: 1부터 ${cuts} 사이의 겹치지 않는 컷 번호여야 하는데 ${cut}이 왔다`);
-    byCut.set(cut, entry);
-  });
-  if (byCut.size !== cuts) throw new ParseError(`답.cuts: 컷 ${cuts}개가 모두 와야 하는데 ${byCut.size}개가 왔다`);
-  const perCut = [...byCut].sort(([a], [b]) => a - b).flatMap(([cut, entry]) => cutIds.filter((id) => asks(id, cut)).map((id): Cell => {
-    const at = `답.cuts[컷 ${cut}].${id}`;
-    const problems = items(entry[id], at, checks[id].many ? Infinity : 1).map((p, j) => ({ ...problemShape(p, `${at}[${j}]`), shot: cut }));
-    return { check: id, cut, problems };
-  }));
-  const perScene = sceneIds.map((id): Cell => {
-    const at = `답.scene.${id}`;
-    const problems = items(root.scene[id], at, 1).map((p, j) => {
-      const shot = pointedShape(p, `${at}[${j}]`).cut;
-      if (shot !== null && !isCut(shot, cuts)) throw new ParseError(`${at}[${j}].cut: 1부터 ${cuts} 사이 컷 번호나 null이어야 하는데 ${shot}이 왔다`);
-      return { ...problemShape(p, `${at}[${j}]`), shot };
-    });
-    return { check: id, cut: null, problems };
-  });
-  return [...perScene, ...perCut];
-}
-
-const sentence = (text: string): string => {
-  const t = text.trim();
-  return t === "" || /[.!?]$/.test(t) ? t : `${t}.`;
-};
-
-export function findings(all: Cell[]): LlmFinding[] {
-  return all.flatMap((c) => c.problems.map((p): LlmFinding => ({
-    rule: `llm-${c.check}`,
-    cut: c.cut,
-    shot: p.shot,
-    message: [p.problem, p.where.trim() === "" ? "" : `위치: ${p.where}`, p.fix].map(sentence).filter((s) => s !== "").join(" "),
-    evidence: p.evidence.trim(),
-  })));
-}
-
-// same counts cells where every run gave the same pass or fail. repeated counts cells every run flagged, out of flagged cells any run flagged.
-export function agreement(runs: Cell[][]): Agreement {
-  const votes = new Map<string, boolean[]>();
-  runs.forEach((all, r) => {
-    for (const c of all) {
-      const key = `${c.check}@${c.cut ?? "scene"}`;
-      const vote = votes.get(key) ?? runs.map(() => false);
-      vote[r] = c.problems.length > 0;
-      votes.set(key, vote);
-    }
-  });
-  const all = [...votes.values()];
-  return {
-    cells: all.length,
-    same: all.filter((v) => v.every((x) => x === v[0])).length,
-    flagged: all.filter((v) => v.some((x) => x)).length,
-    repeated: all.filter((v) => v.every((x) => x)).length,
-  };
-}
-
-export async function judgeScene(run: Run, scene: Scene, intent: Intent, n: number): Promise<Judged> {
+export async function judgeScene(run: Run, scene: Scene, learner: Learner, n: number): Promise<Judged> {
   const started = performance.now();
-  const { output, cost } = await ask(run, content(scene, intent));
-  const all = cells(output, scene.cuts);
-  return { scene, run: n, cost, seconds: Math.round((performance.now() - started) / 1000), output, cells: all, findings: findings(all) };
+  const cuts = scene.screens.length;
+  const first = await ask(run, blindBlocks(scene), blindSchema);
+  const blind = parseBlind(first.output, cuts);
+  const second = await ask(run, linkBlocks(scene, learner, blind), linksSchema(learner));
+  const breaks = parseLinks(second.output, cuts, learner);
+  const seconds = Math.round((performance.now() - started) / 1000);
+  return { scene, run: n, cost: first.cost + second.cost, seconds, blind, output: second.output, verdict: verdict(breaks) };
 }
 
 export const runFile = (n: number): string => `llm-${n}.json`;
 
-// Each run replaces its own file, so a failed run never leaves an older run's findings behind.
+// Each run replaces its own file, so a failed run never leaves an older run's verdict behind.
 export async function judgeScenes(run: Run, jobs: Job[], runs: number, parallel = 4): Promise<Outcome[]> {
   const slot = slots(parallel);
   const numbers = Array.from({ length: runs }, (_, i) => i + 1);
-  return Promise.all(jobs.map(async ({ scene, intent }): Promise<Outcome> => {
+  return Promise.all(jobs.map(async ({ scene, learner }): Promise<Outcome> => {
     const settled = await Promise.allSettled(numbers.map((n) => slot(async () => {
       const file = join(scene.dir, runFile(n));
       rmSync(file, { force: true });
-      const judged = await judgeScene(run, scene, intent, n);
-      const saved = { scene: scene.scene, run: n, model, effort, cost: judged.cost, seconds: judged.seconds, findings: judged.findings, output: judged.output };
+      const judged = await judgeScene(run, scene, learner, n);
+      const saved = { scene: scene.scene, run: n, model, effort, learner, cost: judged.cost, seconds: judged.seconds, verdict: judged.verdict, blind: judged.blind, output: judged.output };
       writeFileSync(file, `${JSON.stringify(saved, null, 2)}\n`);
       return judged;
     })));
     return {
       scene,
+      learner,
       runs: settled.flatMap((s) => s.status === "fulfilled" ? [s.value] : []),
       errors: settled.flatMap((s, i) => s.status === "rejected" ? [`${runFile(i + 1)}: ${s.reason instanceof Error ? s.reason.message : String(s.reason)}`] : []),
     };
   }));
 }
 
-const reportShape = object({ scene: string, cuts: number, shots: array(unknown) });
+const kinds: Kind[] = ["plain", "guess", "touch"];
+const screenShape = object({ cut: number, kind: string, say: string, stage: string });
+const reportShape = object({ scene: string, title: string, screens: array(unknown) });
 
 export function readScenes(out: string): Scene[] {
   return readdirSync(out, { withFileTypes: true })
@@ -209,14 +162,29 @@ export function readScenes(out: string): Scene[] {
     .map((d) => d.name)
     .sort()
     .flatMap((name) => {
-      const dir = join(out, name);
-      const report = reportShape(JSON.parse(readFileSync(join(dir, "report.json"), "utf8")), join(dir, "report.json"));
-      return report.shots.length === 0 ? [] : [{ name, scene: report.scene, cuts: report.cuts, dir }];
+      const dir = join(out, name), path = join(dir, "report.json");
+      const report = reportShape(JSON.parse(readFileSync(path, "utf8")), path);
+      const screens = report.screens.map((s, i): Screen => {
+        const screen = screenShape(s, `${path} screens[${i}]`);
+        const kind = kinds.find((k) => k === screen.kind);
+        if (kind === undefined) throw new Error(`${path} screens[${i}].kind: ${kinds.join(", ")} 중 하나여야 하는데 ${screen.kind}가 왔다`);
+        return { ...screen, kind };
+      });
+      return screens.length === 0 ? [] : [{ name, scene: report.scene, title: report.title, screens, dir }];
     });
 }
 
-const intentShape = object({ concept: string, knows: string, decision: string });
+const learnerShape = object({ concept: string, knows: string, decision: string, options: array(string) });
 
-export function readIntents(path: string): Map<string, Intent> {
-  return new Map(Object.entries(record(intentShape)(JSON.parse(readFileSync(path, "utf8")), path)));
+export function parseLearner(value: unknown, at: string): Learner {
+  const learner = learnerShape(value, at);
+  if (learner.options.length < 2 || new Set(learner.options).size !== learner.options.length) {
+    throw new Error(`${at}.options: 서로 다른 선택지가 둘 이상이어야 하는데 ${JSON.stringify(learner.options)}가 왔다`);
+  }
+  return learner;
+}
+
+export function readLearners(path: string): Map<string, Learner> {
+  const all = record(unknown)(JSON.parse(readFileSync(path, "utf8")), path);
+  return new Map(Object.entries(all).map(([name, value]) => [name, parseLearner(value, `${path}.${name}`)]));
 }

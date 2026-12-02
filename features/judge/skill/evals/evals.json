@@ -1,0 +1,231 @@
+{
+  "skill_name": "scene-link-judge",
+  "fixture": "../../fixtures/good.html",
+  "learner": {
+    "concept": "인덱스(찾기용 표)",
+    "knows": "상자에 번호를 붙이고 이름표를 넣어 두는 일. 이름을 가나다순으로 늘어놓는 일",
+    "decision": "이름을 자주 찾는 상자 더미 옆에 찾기용 표를 따로 둘지",
+    "options": [
+      "표 없이 둔다",
+      "표를 둔다"
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "name": "good",
+      "expected_output": "결함을 넣지 않은 장면. 도착과 사실 고리가 끊기지 않는다. 다른 고리의 표시는 거짓 지적 후보로 기록만 한다",
+      "edits": [],
+      "detect": [],
+      "clean": [
+        "fact",
+        "arrival-option",
+        "arrival-loss",
+        "arrival-extra",
+        "arrival-story"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "no-setup",
+      "expected_output": "상황을 세우는 첫 컷을 지웠다. 새 컷 1에 찾는 대상('민지')과 상자 줄이 소개 없이 나오니 컷 1에서 등장이나 걸음이 끊긴다",
+      "edits": [
+        {
+          "from": "    {\n      say: \"상자 8개에 번호를 붙이고 이름표를 하나씩 넣었다. 이제 <b>'민지'</b>를 찾는다.\",\n      draw(stage) { stage.innerHTML = svg(76, shelf(NAMES, () => false)); },\n    },\n",
+          "to": ""
+        }
+      ],
+      "detect": [
+        {
+          "links": [
+            "appear",
+            "step-one"
+          ],
+          "cut": 1
+        }
+      ],
+      "clean": [
+        "fact",
+        "arrival-option",
+        "arrival-loss",
+        "arrival-extra",
+        "arrival-story"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "lump-start",
+      "expected_output": "SKILL.md의 실패한 예(9, 8, 7)처럼 첫 컷에 상자, 표, 용어 '인덱스', 화살표를 한꺼번에 놓았다. 컷 1에서 등장이나 걸음이 끊긴다",
+      "edits": [
+        {
+          "from": "say: \"상자 8개에 번호를 붙이고 이름표를 하나씩 넣었다. 이제 <b>'민지'</b>를 찾는다.\",",
+          "to": "say: \"상자 8개와 인덱스가 있다. 이제 <b>'민지'</b>를 찾는다.\","
+        },
+        {
+          "from": "draw(stage) { stage.innerHTML = svg(76, shelf(NAMES, () => false)); },",
+          "to": "draw(stage) { stage.innerHTML = svg(330, shelf(NAMES, (i) => i === 5 ? 'hot' : false) + opened(1, 100) + table(SORTED, 82, 'all')); },"
+        }
+      ],
+      "detect": [
+        {
+          "links": [
+            "appear",
+            "step-one"
+          ],
+          "cut": 1
+        }
+      ],
+      "clean": [
+        "fact",
+        "arrival-option",
+        "arrival-loss",
+        "arrival-extra",
+        "arrival-story"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "silent-answer",
+      "expected_output": "맞혀 보기의 답 컷(5)이 맞혀 보기 컷(4)과 같은 그림을 그린다. 문장은 표에 한 줄을 끼운다고 말하지만 그림은 바뀌지 않으니 컷 5에서 그림 고리가 끊긴다",
+      "edits": [
+        {
+          "from": "        stage.innerHTML = svg(350, shelf(names, (i) => i === 8 ? 'hot' : false)\n          + `<text class=\"note\" x=\"6\" y=\"140\">넣을 때 할 일 2가지</text><text class=\"note\" x=\"6\" y=\"162\">상자 + 표 한 줄</text>`\n          + (answer === '' ? '' : `<text class=\"note hot\" x=\"6\" y=\"190\">${answer}</text>`)\n          + table(rows, 82, '가람'));",
+          "to": "        stage.innerHTML = svg(330, shelf(NAMES, () => false)\n          + `<rect class=\"box open\" x=\"40\" y=\"120\" width=\"60\" height=\"40\" rx=\"4\"/><text class=\"name hot\" x=\"70\" y=\"145\" text-anchor=\"middle\">가람</text>`\n          + table(SORTED, 82, ''));"
+        }
+      ],
+      "detect": [
+        {
+          "links": [
+            "step-picture"
+          ],
+          "cut": 5
+        }
+      ],
+      "clean": [
+        "fact",
+        "arrival-option",
+        "arrival-loss",
+        "arrival-extra",
+        "arrival-story"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "wrong-fact",
+      "expected_output": "값 컷(6)이 표가 있어도 찾을 때 상자를 최대 N개 연다고 그린다. 표를 보면 상자 하나만 열면 되니 컷 6에서 사실 고리가 끊긴다",
+      "edits": [
+        {
+          "from": "side(186, '표(인덱스) 있이', ['1개', ''], '상자 + 표 한 줄')",
+          "to": "side(186, '표(인덱스) 있이', [`최대 ${boxes}개`, grown], '상자 + 표 한 줄')"
+        }
+      ],
+      "detect": [
+        {
+          "links": [
+            "fact"
+          ],
+          "cut": 6
+        }
+      ],
+      "clean": [
+        "arrival-option",
+        "arrival-extra",
+        "arrival-story"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "missing-loss",
+      "expected_output": "값 컷(6)에서 표를 둔 쪽이 잃는 것(넣을 때 표 한 줄)을 지웠다. '표를 둔다'의 값이 그려지지 않아 도착이 끊긴다",
+      "edits": [
+        {
+          "from": "side(186, '표(인덱스) 있이', ['1개', ''], '상자 + 표 한 줄')",
+          "to": "side(186, '표(인덱스) 있이', ['1개', ''], '')"
+        }
+      ],
+      "detect": [
+        {
+          "links": [
+            "arrival-loss"
+          ],
+          "cut": null
+        }
+      ],
+      "clean": [
+        "arrival-option",
+        "arrival-extra",
+        "arrival-story"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "definition-story",
+      "expected_output": "단서 이야기를 장면 속 사건이 아니라 정의로 바꿨다. 도착의 단서 고리가 끊긴다",
+      "edits": [
+        {
+          "from": "story: \"상자가 800개여도 표만 보고 '민지'의 상자 하나를 열었지만, '가람'을 넣을 때는 표에도 한 줄을 끼워야 했다.\"",
+          "to": "story: '인덱스는 값을 빨리 찾으려고 따로 두는 정렬된 표다.'"
+        }
+      ],
+      "detect": [
+        {
+          "links": [
+            "arrival-story"
+          ],
+          "cut": null
+        }
+      ],
+      "clean": [
+        "fact",
+        "arrival-option",
+        "arrival-loss",
+        "arrival-extra"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "missing-option",
+      "expected_output": "값 컷(6)에서 '표 없이' 쪽 카드를 지웠다. 결정의 선택지 '표 없이 둔다'가 나란히 놓인 컷에 없으니 도착이 끊긴다",
+      "edits": [
+        {
+          "from": "side(4, '표 없이', [`최대 ${boxes}개`, grown], '상자 1가지')\n            + ",
+          "to": ""
+        }
+      ],
+      "detect": [
+        {
+          "links": [
+            "arrival-option"
+          ],
+          "cut": null
+        }
+      ],
+      "clean": [
+        "arrival-extra",
+        "arrival-story"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "extra-option",
+      "expected_output": "값 컷(6)의 '표 없이' 카드를 결정에 없는 '상자 두 줄로'로 바꿨다. 장면이 결정에 없는 선택지를 견주니 도착이 끊긴다",
+      "edits": [
+        {
+          "from": "side(4, '표 없이',",
+          "to": "side(4, '상자 두 줄로',"
+        }
+      ],
+      "detect": [
+        {
+          "links": [
+            "arrival-extra"
+          ],
+          "cut": null
+        }
+      ],
+      "clean": [
+        "arrival-story"
+      ]
+    }
+  ]
+}
