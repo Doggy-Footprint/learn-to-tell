@@ -25,3 +25,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node tools/lint/main.ts --since "origin/$BASE_REF"
+      # A loop branch may not touch guardrail files or escape rules with trailers.
+      - if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'loop/')
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/lint/main.ts --since "origin/$BASE_REF" --loop
