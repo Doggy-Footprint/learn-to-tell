@@ -3,12 +3,16 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import type { Browser, Tab } from "./cdp.ts";
 import { array, object, optional, ParseError, string, unknown } from "./parse.ts";
+import { decode, largestChange } from "./png.ts";
 import { choose, probe, probed, readScene, sceneFacts, settle, type Facts, type Probe } from "./probe.ts";
 
 export type Theme = "light" | "dark";
 export const themes: Theme[] = ["light", "dark"];
 export const width = 400;
-const motionGap = 700;
+export const motionGap = 700;
+// Painting a still cut again can move anti-aliased edges by a level or two of 255 (measured on Linux Chromium: at most 2).
+// The smallest change a moving cut made in the same runs was 7, so the line sits between the two.
+export const paintNoise = 4;
 
 export type Choice = { label: string; shown: string };
 export type View = {
@@ -104,7 +108,8 @@ async function visit(tab: Tab, page: string, cut: number, theme: Theme): Promise
   const shown = probed(await run(tab, probe), "probe");
   const png = await screenshot(tab, 0, shown.height);
   await sleep(motionGap);
-  const moved = !png.equals(await screenshot(tab, 0, shown.height));
+  const again = await screenshot(tab, 0, shown.height);
+  const moved = !png.equals(again) && largestChange(decode(png), decode(again)) > paintNoise;
   const picture = theme === "light" && shown.stageHeight > 0 ? await screenshot(tab, shown.stageTop, shown.stageHeight) : null;
   const errors = [...events.errors];
   const choices: Choice[] = [];
