@@ -64,8 +64,8 @@ export const rules = {
     check: rawColors,
   },
   motion: {
-    blocks: `컷이 저절로 움직이는 것. ${motionGap}ms 간격으로 찍은 두 스크린샷에서 한 픽셀의 색 채널이 ${paintNoise}단계(255 중)를 넘게 바뀌면 보고한다. 그 이하는 같은 그림을 다시 그릴 때도 생긴다`,
-    check: (o) => perView(o, (v) => v.moved ? [`컷이 저절로 움직인다. ${motionGap}ms 사이에 화면이 바뀌었다. <animate>, setTimeout, setInterval, requestAnimationFrame을 지우고 정지 그림을 그린다`] : []),
+    blocks: `컷이 저절로 움직이는 것. SMIL 애니메이션 요소나 재생 중인 CSS, Web Animations 애니메이션이 있거나, ${motionGap}ms 간격으로 찍은 두 스크린샷에서 한 픽셀의 색 채널이 ${paintNoise}단계(255 중)를 넘게 바뀌면 보고한다. 그 이하는 같은 그림을 다시 그릴 때도 생긴다`,
+    check: (o) => perView(o, (v) => v.moved || v.probe.animated ? [`컷이 저절로 움직인다. ${motionGap}ms 사이에 화면이 바뀌었다. <animate>, setTimeout, setInterval, requestAnimationFrame을 지우고 정지 그림을 그린다`] : []),
   },
   overflow: {
     blocks: "폭 400px에서 문서가 가로로 스크롤하는 것(scrollWidth > clientWidth)",

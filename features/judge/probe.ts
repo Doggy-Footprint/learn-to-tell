@@ -35,6 +35,7 @@ export const probed = object({
   nextVisible: boolean,
   buttons: array(string),
   controls: number,
+  animated: boolean,
   stageTop: number,
   stageHeight: number,
 });
@@ -110,6 +111,9 @@ export function probe(): Probe {
     nextVisible: next !== null && seen(next),
     buttons: inStage("button").filter(seen).map(textOf),
     controls: inStage("button, input, select, textarea").filter(seen).length,
+    // Screenshots can miss a declarative animation: Linux headless Chrome sometimes leaves a SMIL change unpainted.
+    animated: document.querySelector("animate, animateMotion, animateTransform, set") !== null
+      || document.getAnimations().some((a) => a.playState === "running"),
     stageTop: box === null ? 0 : Math.floor(box.top + window.scrollY),
     stageHeight: box === null ? 0 : Math.ceil(box.height),
   };

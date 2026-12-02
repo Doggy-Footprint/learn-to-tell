@@ -48,6 +48,12 @@ const variants: Variant[] = [
     edit: swap(`<tspan class="hot">\${count}개</tspan>`, `<tspan class="hot">\${count}개<animate attributeName="opacity" values="1;.2;1" dur="1s" repeatCount="indefinite"/></tspan>`),
   },
   { name: "motion-timer", expect: ["motion"], at: [6], edit: swap("        paint();\n", "        paint();\n        setInterval(() => { boxes += 1; paint(); }, 100);\n") },
+  {
+    name: "motion-waapi",
+    expect: ["motion"],
+    at: [3],
+    edit: swap("+ table(SORTED, 82, 'all'));", "+ table(SORTED, 82, 'all'));\n        stage.querySelector('svg').animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 1000, iterations: Infinity });"),
+  },
   { name: "overflow", expect: ["overflow"], at: [4, 6], edit: swap(".choices { display: flex;", ".choices { width: 480px; display: flex;") },
   { name: "svg-width", expect: ["svg-width"], at: [1, 2, 3, 4, 5, 6], edit: swap(`viewBox="0 0 360 \${height}"`, `viewBox="0 0 320 \${height}"`) },
   { name: "font-size", expect: ["font-size"], at: [1, 2, 3, 4, 5], edit: swap(".num { fill: var(--muted); font-size: 14px; }", ".num { fill: var(--muted); font-size: 12px; }") },
