@@ -91,7 +91,7 @@ const SORTED = NAMES.map((name, i) => [name, i + 1]).sort((a, b) => a[0].localeC
 
 const SCENE = {
   title: '상자 속 이름, 빨리 찾기',
-  cue: { word: '인덱스', story: "상자가 800개여도 표만 보고 '민지'의 상자 하나를 열었지만, '가람'을 넣을 때는 표에도 한 줄을 끼워야 했다." },
+  cue: { word: '인덱스', story: "상자가 900개여도 표만 보고 '민지'의 상자 하나를 열었지만, '가람'을 넣을 때는 표에도 한 줄을 끼워야 했다." },
   cuts: [
     {
       say: "상자 8개에 번호를 붙이고 이름표를 하나씩 넣었다. 이제 <b>'민지'</b>를 찾는다.",
@@ -137,9 +137,9 @@ const SCENE = {
     {
       say: '상자를 늘려 보며 표가 있을 때와 없을 때를 견주어 본다.',
       draw(stage) {
-        let boxes = 8;
+        let boxes = 9;
         const paint = () => {
-          const grown = boxes > 8 ? ' hot' : '';
+          const grown = boxes > 9 ? ' hot' : '';
           const side = (x, title, find, put) => `<rect class="card" x="${x}" y="4" width="170" height="150" rx="6"/>`
             + `<text class="note" x="${x + 12}" y="30">${title}</text>`
             + `<text class="note" x="${x + 12}" y="62">찾을 때 여는 상자</text><text class="big${find[1]}" x="${x + 12}" y="90">${find[0]}</text>`
@@ -147,7 +147,7 @@ const SCENE = {
           stage.innerHTML = svg(158, side(4, '표 없이', [`최대 ${boxes}개`, grown], '상자 1가지')
             + side(186, '표(인덱스) 있이', ['1개', ''], '상자 + 표 한 줄'))
             + `<div class="choices"><button id="more">상자 10배로 넣기</button><button id="reset">처음으로</button></div>`;
-          stage.querySelector('#more').disabled = boxes >= 800;
+          stage.querySelector('#more').disabled = boxes >= 900;
           stage.querySelector('#more').onclick = () => { boxes *= 10; paint(); };
           stage.querySelector('#reset').onclick = () => { boxes = 8; paint(); };
         };
