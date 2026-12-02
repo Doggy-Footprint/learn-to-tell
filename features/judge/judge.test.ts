@@ -111,5 +111,15 @@ test("CLI: 지적을 한 줄씩 찍고 1로 끝나며, --out에 컷마다 PNG와
   assert.deepEqual({ ...saved, shots: [] }, reports.get("good"));
   assert.deepEqual(saved.shots.map((s) => `${s.cut}-${s.theme}`), [1, 2, 3, 4, 5, 6].flatMap((cut) => [`${cut}-light`, `${cut}-dark`]));
   for (const shot of saved.shots) assert.deepEqual([...readFileSync(shot.path).subarray(1, 4)], [...Buffer.from("PNG")], shot.path);
+  assert.equal(saved.title, "상자 속 이름, 빨리 찾기");
+  assert.deepEqual(saved.screens.map((s) => `${s.cut} ${s.kind}`), ["1 plain", "2 plain", "3 plain", "4 guess", "5 plain", "6 touch"]);
+  assert.match(saved.screens[0]?.say ?? "", /^상자 8개에 번호를 붙이고/);
+  assert.match(saved.screens[3]?.stage ?? "", /표에도 한 줄을 끼운다/);
+  for (const cut of [1, 2, 3, 4, 5, 6]) {
+    // The picture is the stage alone: a PNG shorter than the full cut, which also holds the title and the sentence.
+    const picture = readFileSync(join(out, "good", `cut-${cut}-picture.png`)), full = readFileSync(join(out, "good", `cut-${cut}-light.png`));
+    assert.ok(picture.readUInt32BE(20) < full.readUInt32BE(20), `컷 ${cut} 그림 높이`);
+    assert.equal(picture.readUInt32BE(16), 400, `컷 ${cut} 그림 폭`);
+  }
   assert.ok(existsSync(join(out, "guess-no-next", "report.json")));
 });

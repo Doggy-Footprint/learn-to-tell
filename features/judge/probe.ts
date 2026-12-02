@@ -34,6 +34,9 @@ export const probed = object({
   prevDisabled: boolean,
   nextVisible: boolean,
   buttons: array(string),
+  controls: number,
+  stageTop: number,
+  stageHeight: number,
 });
 export type Probe = ReturnType<typeof probed>;
 
@@ -86,6 +89,7 @@ export function probe(): Probe {
   const inStage = (selector: string): Element[] => Array.from(stage === null ? [] : stage.querySelectorAll(selector));
   const ownText = (el: Element): boolean => Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && textOf(n) !== "");
   const cue = byId("cue"), prev = byId("prev"), next = byId("next");
+  const box = stage === null ? null : stage.getBoundingClientRect();
 
   return {
     shown: root.dataset["cut"] ?? "",
@@ -105,6 +109,9 @@ export function probe(): Probe {
     prevDisabled: prev instanceof HTMLButtonElement && prev.disabled,
     nextVisible: next !== null && seen(next),
     buttons: inStage("button").filter(seen).map(textOf),
+    controls: inStage("button, input, select, textarea").filter(seen).length,
+    stageTop: box === null ? 0 : Math.floor(box.top + window.scrollY),
+    stageHeight: box === null ? 0 : Math.ceil(box.height),
   };
 }
 
