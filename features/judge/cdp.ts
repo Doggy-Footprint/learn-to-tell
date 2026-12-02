@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -76,6 +76,23 @@ function connect(url: string): Promise<WebSocket> {
   });
 }
 
+// Chrome hands its --user-data-dir flag to every helper process, so the flag finds the helpers of one launch.
+function helpers(profile: string): number[] {
+  const flag = `--user-data-dir=${profile}`;
+  return execFileSync("ps", ["-A", "-o", "pid=,args="], { encoding: "utf8" })
+    .split("\n")
+    .filter((line) => line.trim().split(/\s+/).includes(flag))
+    .map((line) => Number.parseInt(line, 10));
+}
+
+function kill(pid: number): void {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
+  }
+}
+
 export async function launch(): Promise<Browser> {
   const chrome = findChrome();
   const profile = mkdtempSync(join(tmpdir(), "ltt-judge-"));
@@ -91,6 +108,14 @@ export async function launch(): Promise<Browser> {
     const killed = await Promise.race([exited.then(() => true), sleep(5000, false, { ref: false })]);
     if (!killed) child.kill("SIGKILL");
     await exited;
+    // Helpers such as the network service can outlive the browser and write into the profile while it is being removed.
+    for (let waited = 0; ; waited += 50) {
+      const left = helpers(profile);
+      if (left.length === 0) break;
+      if (waited >= 5000) throw new Error(`Chrome 도우미 프로세스 ${left.join(", ")}가 5초 안에 끝나지 않았다`);
+      left.forEach(kill);
+      await sleep(50);
+    }
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   };
   const ws = await readEndpoint(profile, exited).then(connect).catch(async (error: unknown) => {
