@@ -2,7 +2,7 @@ import {
   deadPath, fileSize, noAny, noNarrativeComment, noSkip, noStub, noSuppression, noSwallow, noUnneededOptional, strictConfig, testRemoved, tsOnly,
 } from "./patterns.ts";
 import { readRepo, type Change, type Hit, type Repo, type RepoFile } from "./source.ts";
-import { unitCycle, unitImport, unitPath, unitScope } from "./units.ts";
+import { loopGuard, unitCycle, unitImport, unitPath, unitScope } from "./units.ts";
 
 export type { Change, Owner, RepoFile, UnitId } from "./source.ts";
 
@@ -28,6 +28,11 @@ export const rules = {
     blocks: "--since 범위의 변경이 둘 이상의 단위(루트 포함)에 걸치는 것. 커밋에 Cross-unit: <이유> trailer가 있으면 통과한다",
     source: "FP-7.3. 여러 영역에 걸친 431파일 커밋 1758a26을 e744250이 통째로 되돌렸다",
     check: unitScope,
+  },
+  "loop-guard": {
+    blocks: "--loop 모드에서 guardrail 파일(lint, CI, 설정, 규칙 문서, plugin.json)을 고치거나 Cross-unit, Test-removed trailer를 다는 것",
+    source: "FP-4.6. 사람 없이 도는 루프는 trailer를 스스로 달 수 있다. plugin.json version이 master에 들어가면 npm에 배포된다",
+    check: loopGuard,
   },
   "no-suppression": {
     blocks: "@ts-ignore, @ts-expect-error, eslint-disable, noqa 같은 검사 끄기 주석. .html 파일 본문도 본다",
