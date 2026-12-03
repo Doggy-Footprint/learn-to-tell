@@ -1,12 +1,18 @@
 {
   "name": "learn-to-tell",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build:zip": "node scripts/build.mjs zip",
-    "build:kit": "node scripts/build.mjs kit",
-    "build:css": "node scripts/build.mjs css",
-    "check:version": "node scripts/build.mjs version",
-    "check:css": "node scripts/build.mjs css --check"
+    "build:zip": "node features/release/build.ts zip",
+    "build:kit": "node features/release/build.ts kit",
+    "check:version": "node features/release/build.ts version",
+    "typecheck": "tsc",
+    "lint": "node tools/lint/main.ts",
+    "check": "node tools/lint/main.ts && tsc && node --test 'features/**/*.test.ts' 'skills/**/*.test.ts' 'tools/**/*.test.ts'"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "6.0.3"
   },
   "license": "MIT"
 }
